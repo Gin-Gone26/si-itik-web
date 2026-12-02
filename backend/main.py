@@ -531,7 +531,8 @@ class OtpRequest(BaseModel):
 
 class VerifyOtpRequest(BaseModel):
     email: EmailStr
-    code: str = Field(..., min_length=6, max_length=6)
+    code: Optional[str] = Field(default=None, min_length=6, max_length=6)
+    otp_code: Optional[str] = Field(default=None, min_length=6, max_length=6)
     purpose: str = Field(default="verify_email")
 
 
@@ -579,7 +580,9 @@ app.add_middleware(
         "http://127.0.0.1:5173",
         "http://localhost:3000",
         "http://127.0.0.1:3000",
+        "https://si-itik-web.vercel.app",
     ],
+    allow_origin_regex=r"https://.*\.vercel\.app",
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
@@ -661,15 +664,19 @@ def register_user(payload: RegisterRequest, db: Session = Depends(get_db)) -> Di
     db.refresh(user)
 
     delivery_mode = send_otp_email(email_norm, otp_code, "verify_email")
-    return {
+    resp: Dict[str, Any] = {
         "message": "Registrasi berhasil. Kode OTP 6 digit telah dikirim.",
         "email": email_norm,
         "delivery_mode": delivery_mode,
         "user": serialize_user(user),
     }
+    if delivery_mode != "email_smtp":
+        resp["demo_otp"] = otp_code
+    return resp
 
 
 @app.post("/api/auth/send-otp")
+@app.post("/api/auth/resend-otp")
 def send_otp(payload: OtpRequest, db: Session = Depends(get_db)) -> Dict[str, Any]:
     email_norm = payload.email.lower().strip()
     purpose_norm = payload.purpose if payload.purpose in ("verify_email", "reset_password") else "verify_email"
@@ -690,25 +697,29 @@ def send_otp(payload: OtpRequest, db: Session = Depends(get_db)) -> Dict[str, An
     db.commit()
 
     delivery_mode = send_otp_email(email_norm, otp_code, purpose_norm)
-    return {
+    resp: Dict[str, Any] = {
         "message": "Kode OTP 6 digit baru telah dikirim.",
         "email": email_norm,
         "purpose": purpose_norm,
         "delivery_mode": delivery_mode,
     }
-
-
+    if delivery_mode != "email_smtp":
+        resp["demo_otp"] = otp_code
+    return resp
 @app.post("/api/auth/verify-otp")
 def verify_otp(payload: VerifyOtpRequest, db: Session = Depends(get_db)) -> Dict[str, Any]:
     email_norm = payload.email.lower().strip()
     purpose_norm = payload.purpose if payload.purpose in ("verify_email", "reset_password") else "verify_email"
+    otp_value = (payload.code or payload.otp_code or "").strip()
+    if len(otp_value) != 6:
+        raise HTTPException(status_code=422, detail="Kode OTP harus 6 digit.")
     now = datetime.now(timezone.utc)
 
     otp_row = (
         db.query(OtpCode)
         .filter(
             OtpCode.email == email_norm,
-            OtpCode.code == payload.code.strip(),
+            OtpCode.code == otp_value,
             OtpCode.purpose == purpose_norm,
             OtpCode.used == False,  # noqa: E712
         )
@@ -746,7 +757,6 @@ def verify_otp(payload: VerifyOtpRequest, db: Session = Depends(get_db)) -> Dict
         "email": email_norm,
         "verified": True,
     }
-
 
 @app.post("/api/auth/reset-password")
 def reset_password(payload: ResetPasswordRequest, db: Session = Depends(get_db)) -> Dict[str, Any]:

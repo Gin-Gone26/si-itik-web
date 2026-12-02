@@ -31,6 +31,14 @@ export default function AuthView({ onAuthenticated }) {
     setShowPassword(false);
   }
 
+  function applyDemoOtp(data) {
+    const code = data?.demo_otp || data?.dev_otp || "";
+    if (code) {
+      setDevOtpHint(String(code));
+      setOtpCode(String(code));
+    }
+  }
+
   async function handleLogin(e) {
     e.preventDefault();
     setError("");
@@ -67,7 +75,7 @@ export default function AuthView({ onAuthenticated }) {
         }),
       });
       setInfoMessage(data.message || "Kode OTP telah dikirim ke email Anda.");
-      if (data.dev_otp) setDevOtpHint(data.dev_otp);
+      applyDemoOtp(data);
       setMode("verify");
     } catch (err) {
       setError(err.message);
@@ -94,21 +102,22 @@ export default function AuthView({ onAuthenticated }) {
     }
   }
 
-  async function handleResendOtp() {
+  async function handleResendOtp(purpose = "verify_email") {
     if (!email.trim()) {
       setError("Masukkan alamat email terlebih dahulu untuk mengirim ulang OTP.");
       return;
     }
     setError("");
     setInfoMessage("");
+    setDevOtpHint("");
     setLoading(true);
     try {
       const data = await apiRequest("/api/auth/resend-otp", {
         method: "POST",
-        body: JSON.stringify({ email }),
+        body: JSON.stringify({ email, purpose }),
       });
       setInfoMessage(data.message || "Kode OTP baru telah dikirim.");
-      if (data.dev_otp) setDevOtpHint(data.dev_otp);
+      applyDemoOtp(data);
     } catch (err) {
       setError(err.message);
     } finally {
@@ -133,6 +142,7 @@ export default function AuthView({ onAuthenticated }) {
       setInfoMessage(data.message || "Password berhasil direset. Silakan masuk.");
       setOtpCode("");
       setNewPassword("");
+      setDevOtpHint("");
       setMode("login");
     } catch (err) {
       setError(err.message);
@@ -198,10 +208,15 @@ export default function AuthView({ onAuthenticated }) {
         )}
 
         {infoMessage && (
-          <div className="p-3 rounded-2xl bg-emerald-50/95 border border-emerald-200/90 text-emerald-900 text-xs space-y-1">
+          <div className="p-3 rounded-2xl bg-emerald-50/95 border border-emerald-200/90 text-emerald-900 text-xs space-y-1.5">
             <p className="font-semibold">{infoMessage}</p>
             {devOtpHint && (
-              <p className="font-mono font-bold text-emerald-950">Kode OTP (mode lokal): {devOtpHint}</p>
+              <div className="flex items-center justify-between gap-2 pt-1 border-t border-emerald-200/80">
+                <span className="text-emerald-900">Kode OTP Simulasi:</span>
+                <span className="font-mono text-sm font-bold tracking-widest px-2.5 py-0.5 rounded-lg bg-white text-emerald-950 border border-emerald-300">
+                  {devOtpHint}
+                </span>
+              </div>
             )}
           </div>
         )}
@@ -405,7 +420,7 @@ export default function AuthView({ onAuthenticated }) {
             <div className="flex items-center justify-between text-xs pt-0.5">
               <button
                 type="button"
-                onClick={handleResendOtp}
+                onClick={() => handleResendOtp("verify_email")}
                 disabled={loading}
                 className="text-teal-900 font-semibold hover:underline"
               >
@@ -428,7 +443,7 @@ export default function AuthView({ onAuthenticated }) {
               <span>Reset password menggunakan kode OTP email.</span>
               <button
                 type="button"
-                onClick={handleResendOtp}
+                onClick={() => handleResendOtp("reset_password")}
                 disabled={loading}
                 className="text-teal-900 font-bold hover:underline shrink-0"
               >
@@ -498,4 +513,3 @@ export default function AuthView({ onAuthenticated }) {
     </div>
   );
 }
-
