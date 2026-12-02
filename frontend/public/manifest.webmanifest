@@ -1,0 +1,25 @@
+{
+  "name": "A2G Si-Itik - Smart Poultry System",
+  "short_name": "A2G Si-Itik",
+  "description": "Sistem deteksi penyakit 4 kelas, skrining gejala klinis, dan manajemen ternak.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#faf8f2",
+  "theme_color": "#0f766e",
+  "orientation": "portrait-primary",
+  "icons": [
+    {
+      "src": "/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}

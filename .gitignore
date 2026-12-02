@@ -1,0 +1,26 @@
+# Dependencies & build
+node_modules/
+dist/
+build/
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+
+# Environment variables & secrets
+.env
+.env.*
+!.env.example
+
+# Local databases & uploaded user files
+*.db
+*.sqlite
+*.sqlite3
+uploads/*
+backend/uploads/*
+!uploads/.gitkeep
+!backend/uploads/.gitkeep
+
+# OS & editor files
+.DS_Store
+Thumbs.db
